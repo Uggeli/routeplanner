@@ -44,7 +44,7 @@ def test_unreachable_returns_none(tmp_path):
 def test_optimality_matches_zero_heuristic(tmp_path):
     feed, walk = _setup(tmp_path)
     zero = {sid: 0.0 for sid in feed.stops}
-    opt = _search(feed, walk, S1, S4, 28500, zero, 300, 90)
+    opt = _search(feed, walk, walk.adjacency(300), S1, S4, 28500, zero, 300, 90)
     j = plan(feed, walk, S1, S4, depart_sec=28500, max_walk_s=300)
     assert opt is not None and j is not None
     assert opt.arrival_time == j.arrival_time

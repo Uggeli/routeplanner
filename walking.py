@@ -34,3 +34,13 @@ class StraightLineWalk:
     def walk_time(self, a, b):
         sa, sb = self.stops[a], self.stops[b]
         return haversine(sa.lat, sa.lon, sb.lat, sb.lon) / self.walk_speed
+
+    def adjacency(self, max_walk_s):
+        """Precompute stop_id -> [(neighbor_id, walk_s)] within range (excl. self),
+        so the search walks a static list instead of re-scanning the grid per node."""
+        adj = {}
+        for sid, s in self.stops.items():
+            adj[sid] = [(osid, wsec)
+                        for osid, wsec in self.nearby(s.lat, s.lon, max_walk_s)
+                        if osid != sid]
+        return adj

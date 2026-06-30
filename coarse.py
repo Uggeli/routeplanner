@@ -1,8 +1,16 @@
 import heapq
+from dataclasses import dataclass
 from geo import haversine
 
-def build_heuristic(feed, walk, dest, max_walk_s, vmax):
-    # reversed adjacency: radj[v] = [(u, w), ...] meaning forward edge u->v with weight w
+
+@dataclass
+class HeuristicGraph:
+    radj: dict  # radj[v] = [(u, w), ...] : forward edge u->v weight w (best-case). Static.
+
+
+def build_graph(feed, walk, max_walk_s):
+    """Static reverse-adjacency for the guide heuristic: best-case ride edges
+    (min segment time per pattern position) + symmetric walk edges. Build once."""
     radj = {}
 
     def add_fwd(u, v, w):
@@ -31,6 +39,13 @@ def build_heuristic(feed, walk, dest, max_walk_s, vmax):
                 add_fwd(sid, osid, wsec)
                 add_fwd(osid, sid, wsec)
 
+    return HeuristicGraph(radj)
+
+
+def lower_bounds(graph, feed, walk, dest, max_walk_s, vmax):
+    """Per-query backward Dijkstra over the static graph, seeded from stops near
+    `dest`; haversine/vmax fallback for stops the graph never reaches."""
+    radj = graph.radj
     dist = {}
     pq = []
     for sid, wsec in walk.nearby(dest[0], dest[1], max_walk_s):
@@ -55,3 +70,16 @@ def build_heuristic(feed, walk, dest, max_walk_s, vmax):
         else:
             h[sid] = haversine(s.lat, s.lon, dest[0], dest[1]) / vmax
     return h
+
+
+def crowflies_bounds(feed, dest, vmax):
+    """Cheap, graph-free admissible+consistent lower bound: straight-line / vmax."""
+    dlat, dlon = dest[0], dest[1]
+    return {sid: haversine(s.lat, s.lon, dlat, dlon) / vmax
+            for sid, s in feed.stops.items()}
+
+
+def build_heuristic(feed, walk, dest, max_walk_s, vmax):
+    """Behavior-preserving wrapper: static graph then per-query bounds."""
+    graph = build_graph(feed, walk, max_walk_s)
+    return lower_bounds(graph, feed, walk, dest, max_walk_s, vmax)

@@ -26,9 +26,10 @@ class Journey:
 
 def plan(feed, walk, origin, dest, depart_sec, max_walk_s=300, min_transfer_s=90, vmax=30.0):
     h = build_heuristic(feed, walk, dest, max_walk_s, vmax)
-    return _search(feed, walk, origin, dest, depart_sec, h, max_walk_s, min_transfer_s)
+    walk_adj = walk.adjacency(max_walk_s)
+    return _search(feed, walk, walk_adj, origin, dest, depart_sec, h, max_walk_s, min_transfer_s)
 
-def _search(feed, walk, origin, dest, depart_sec, h, max_walk_s, min_transfer_s):
+def _search(feed, walk, walk_adj, origin, dest, depart_sec, h, max_walk_s, min_transfer_s):
     INF = float("inf")
     # State = (stop_id, boarded): `boarded` is True once the path has ridden any
     # vehicle. MIN_TRANSFER is charged only to boards from a boarded state (real
@@ -85,11 +86,9 @@ def _search(feed, walk, origin, dest, depart_sec, h, max_walk_s, min_transfer_s)
                 if arr_k is None:
                     continue
                 push(p.stop_ids[k], arr_k, True, (key, "ride", route_name, s, dep))
-        # walk to nearby stops (preserves the boarded flag)
-        st = feed.stops[s]
-        for osid, wsec in walk.nearby(st.lat, st.lon, max_walk_s):
-            if osid != s:
-                push(osid, arr + wsec, boarded, (key, "walk", None, None, None))
+        # walk to nearby stops via precomputed adjacency (preserves boarded flag)
+        for osid, wsec in walk_adj.get(s, ()):
+            push(osid, arr + wsec, boarded, (key, "walk", None, None, None))
 
     if best_dest == INF:
         return None
